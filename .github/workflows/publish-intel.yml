@@ -15,13 +15,33 @@ permissions:
 
 jobs:
   build-and-publish:
-    # This job only runs on the explicitly configured Intel Mac runner.
-    # There is deliberately no GitHub-hosted fallback.
-    runs-on: [self-hosted, macOS, X64, lancedb-intel]
-    timeout-minutes: 240
+    # Standard GitHub-hosted Intel image; no self-hosted runner is needed.
+    runs-on: macos-15-intel
+    timeout-minutes: 350
     steps:
       - name: Check out recipes
         uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Install build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v protoc >/dev/null || brew install protobuf
+          if ! command -v rustup >/dev/null; then
+            brew install rustup
+            export PATH="$(brew --prefix rustup)/bin:$PATH"
+            brew --prefix rustup | sed 's|$|/bin|' >> "$GITHUB_PATH"
+            rustup default stable
+          fi
+          uname -m
+          rustc --version
+          protoc --version
+          df -h /
 
       - name: Build and smoke-test LanceDB for Intel
         env:
@@ -32,11 +52,6 @@ jobs:
         uses: pnpm/action-setup@v6
         with:
           version: 11.1.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
 
       - name: Run official Node.js test suite against Intel module
         shell: bash
@@ -74,7 +89,8 @@ jobs:
           build_dir="$HOME/.local/share/lancedb-intel/builds/$LANCEDB_VERSION"
           test -s "$build_dir/lancedb.darwin-x64.node"
           test -s "$build_dir/build-info.json"
-          shasum -a 256 "$build_dir/lancedb.darwin-x64.node" > "$build_dir/SHA256SUMS"
+          # Record a bare filename so consumers can verify in any directory.
+          (cd "$build_dir" && shasum -a 256 lancedb.darwin-x64.node > SHA256SUMS)
           echo "dir=$build_dir" >> "$GITHUB_OUTPUT"
           echo "tag=v$LANCEDB_VERSION" >> "$GITHUB_OUTPUT"
 
@@ -95,7 +111,7 @@ jobs:
           tag="${{ steps.assets.outputs.tag }}"
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" \
             --title "LanceDB $LANCEDB_VERSION · macOS Intel" \
-            --notes "Official LanceDB source build for x86_64-apple-darwin. Built on the repository's self-hosted Intel Mac runner, passed the official Node.js test suite, and passed the isolated SDK smoke test. See build-info.json for source commit and toolchain details."
+            --notes "Official LanceDB source build for x86_64-apple-darwin. Built on a GitHub-hosted macOS Intel runner, passed the official Node.js test suite, and passed the isolated SDK smoke test. See build-info.json for source commit and toolchain details."
           gh release upload "$tag" \
             "${{ steps.assets.outputs.dir }}/lancedb.darwin-x64.node" \
             "${{ steps.assets.outputs.dir }}/build-info.json" \

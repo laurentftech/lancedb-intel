@@ -80,9 +80,9 @@ For LanceDB `0.40.0`, the upstream tag has three workspace package versions in `
 
 ### Publish the Release
 
-The manually triggered GitHub Actions workflow builds and smoke-tests the requested version on a self-hosted macOS Intel runner, then publishes the binary, build metadata, checksum, and build attestation in a GitHub Release. Use Actions → **Publish macOS Intel LanceDB build** → Run workflow and enter the exact LanceDB npm version. The release tag is `v<version>`. Publication is manual; pushes and tags do not trigger it.
+The manually triggered GitHub Actions workflow builds and smoke-tests the requested version on a GitHub-hosted macOS Intel runner (`macos-15-intel`), then publishes the binary, build metadata, checksum, and build attestation in a GitHub Release. Use Actions → **Publish macOS Intel LanceDB build** → Run workflow and enter the exact LanceDB npm version. The release tag is `v<version>`. Publication is manual; pushes and tags do not trigger it.
 
-The runner needs labels `self-hosted`, `macOS`, `X64`, and `lancedb-intel`. The workflow uses `contents: write`, `id-token: write`, and `attestations: write`, and does not use a GitHub-hosted runner. Restrict the runner to trusted maintainer workflows; do not run untrusted pull request code on it.
+The workflow uses `contents: write`, `id-token: write`, and `attestations: write`. It does not need a self-hosted runner.
 
 ## OpenLore integration example
 

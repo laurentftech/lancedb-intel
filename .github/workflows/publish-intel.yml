@@ -60,6 +60,9 @@ jobs:
           # fat LTO does not finish within the job limit on this runner.
           CARGO_PROFILE_RELEASE_LTO: thin
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          # Upstream strips its published binaries too. This removes local symbols
+          # only, before the smoke test and the Node.js tests run.
+          CARGO_PROFILE_RELEASE_STRIP: symbols
           LANCEDB_VERSION: ${{ inputs.lancedb_version }}
         run: ./lancedb-intel build --version "$LANCEDB_VERSION"
 

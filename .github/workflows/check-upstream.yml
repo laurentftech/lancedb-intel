@@ -1,0 +1,37 @@
+name: Check for a new LanceDB version
+
+on:
+  schedule:
+    - cron: "23 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  # Save the last attempted version on the automation-state branch.
+  contents: write
+  # Start the publish workflow and keep this schedule enabled.
+  actions: write
+
+concurrency:
+  group: check-upstream
+
+jobs:
+  check:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out recipes
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Build the latest stable version if it is missing
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BUILD_REF: ${{ github.event.repository.default_branch }}
+        run: node scripts/check-upstream.mjs

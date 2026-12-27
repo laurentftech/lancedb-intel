@@ -80,9 +80,15 @@ For LanceDB `0.40.0`, the upstream tag has three workspace package versions in `
 
 ### Publish the Release
 
-The manually triggered GitHub Actions workflow builds and smoke-tests the requested version on a GitHub-hosted macOS Intel runner (`macos-15-intel`), then publishes the binary, build metadata, checksum, and build attestation in a GitHub Release. Use Actions → **Publish macOS Intel LanceDB build** → Run workflow and enter the exact LanceDB npm version. The release tag is `v<version>`. Publication is manual; pushes and tags do not trigger it.
+The GitHub Actions workflow **Publish macOS Intel LanceDB build** builds and smoke-tests the requested version on a GitHub-hosted macOS Intel runner (`macos-15-intel`), then publishes the binary, build metadata, checksum, and build attestation in a GitHub Release. The release tag is `v<version>`. Pushes and tags do not trigger it.
 
-The workflow uses `contents: write`, `id-token: write`, and `attestations: write`. It does not need a self-hosted runner. It builds with thin LTO and 16 codegen units (`CARGO_PROFILE_RELEASE_LTO=thin`, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`), as upstream does for macOS arm64, because the default fat LTO exceeds the job time limit. Local builds keep the upstream default unless you set these variables.
+A second workflow, **Check for a new LanceDB version**, runs daily. When the latest stable `@lancedb/lancedb` version on npm has no published binary here, it starts the publish workflow for it, once per version. A failed build is not retried automatically.
+
+To build a version yourself, or to retry a failed one, use Actions → **Publish macOS Intel LanceDB build** → Run workflow and enter the exact LanceDB npm version.
+
+The daily check stores the last version it handled in `state.json` on the `automation-state` branch; do not delete that branch. GitHub disables schedules in public repositories after 60 days without activity, so the check also refreshes this file every 45 days and re-enables itself on each run. GitHub does not document whether either counts as activity: if the schedule stops, re-enable the workflow from the Actions tab.
+
+The publish workflow uses `contents: write`, `id-token: write`, and `attestations: write`. It does not need a self-hosted runner. It builds with thin LTO and 16 codegen units (`CARGO_PROFILE_RELEASE_LTO=thin`, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`), as upstream does for macOS arm64, because the default fat LTO exceeds the job time limit. It also strips local symbols (`CARGO_PROFILE_RELEASE_STRIP=symbols`), as upstream does for its published binaries. Local builds keep the upstream default unless you set these variables.
 
 `onnxruntime-node` has no macOS Intel binary after 1.23.2. When the LanceDB lockfile selects a newer version, the workflow runs the Node.js test suite with 1.23.2 instead. This affects only the optional Transformers embedding function (`@lancedb/lancedb/embedding/transformers`): to use it on an Intel Mac, override `onnxruntime-node` to `1.23.2` in your project. The native LanceDB module does not depend on it.
 

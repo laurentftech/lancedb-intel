@@ -3,3 +3,9 @@ target/
 *.node
 *.log
 .DS_Store
+
+# openlore analysis artifacts
+.openlore/
+
+# Self-hosted GitHub runner (contains credentials)
+actions-runner/

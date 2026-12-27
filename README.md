@@ -2,6 +2,8 @@
 
 This repository provides prebuilt macOS Intel (`darwin-x64`) native binaries for the official `@lancedb/lancedb` Node.js package, along with the build and publication process for maintainers. If a GitHub Release exists for the LanceDB version your project uses, install that binary; compiling from source is only needed when preparing a new release.
 
+**Binaries are built automatically by GitHub Actions.** A daily check looks for a new stable LanceDB version on npm. If there is one, GitHub builds it from the official source on a hosted macOS Intel runner, runs the official Node.js test suite, and publishes the Release only if the tests pass. A new version is therefore usually available within a day or so. Releases before 0.42.1 were built on a maintainer's Intel Mac.
+
 ## Install a published binary
 
 Use a Release whose version exactly matches your project's `@lancedb/lancedb` npm dependency. The steps below download the binary and its metadata, check its checksum and GitHub attestation, then install it in a JavaScript project.
@@ -9,7 +11,7 @@ Use a Release whose version exactly matches your project's `@lancedb/lancedb` np
 Requirements: macOS Intel, Node.js/npm, `curl`, `shasum`, and GitHub CLI (`gh`) for attestation verification.
 
 ```sh
-VERSION=0.40.0
+VERSION=0.42.1
 PROJECT_ROOT=/path/to/project
 CACHE="$(mktemp -d)"
 TAG="v$VERSION"
@@ -29,13 +31,13 @@ cp "$CACHE/lancedb.darwin-x64.node" \
   "$PROJECT_ROOT/node_modules/@lancedb/lancedb/dist/lancedb.darwin-x64.node"
 ```
 
-The official loader checks `dist/lancedb.darwin-x64.node` before loading a platform package. Run your application's LanceDB checks after installation. If the matching Release does not exist, ask a maintainer to publish that exact version; users do not need to compile it themselves.
+The official loader checks `dist/lancedb.darwin-x64.node` before loading a platform package. Run your application's LanceDB checks after installation. If the matching Release does not exist, the version may be too recent, its build may have failed, or it may predate the automatic builds. Ask a maintainer to publish that exact version; users do not need to compile it themselves.
 
 The binary is installed inside `node_modules`, so reinstalling or updating `@lancedb/lancedb` removes it. Download and copy the matching Release again after such an update.
 
 ## Maintainers: build and publish a version
 
-Build a binary only when a matching Release is missing or needs to be refreshed. The recipe was verified with LanceDB `0.40.0` on macOS `15.8`, Node `24.20.0` (`darwin-x64`), and Rust `1.98.1`. The first release build took **102 minutes** on this Intel Mac and produced a 192 MB `.node` module. Later builds with the same Cargo cache took under two seconds. `protoc` is required; Homebrew built it from source on this Intel host.
+New stable versions are built and published automatically (see [Publish the Release](#publish-the-release)). Build a binary yourself only when a matching Release is missing or needs to be refreshed. The recipe was verified with LanceDB `0.40.0` on macOS `15.8`, Node `24.20.0` (`darwin-x64`), and Rust `1.98.1`. The first release build took **102 minutes** on this Intel Mac and produced a 192 MB `.node` module. Later builds with the same Cargo cache took under two seconds. `protoc` is required; Homebrew built it from source on this Intel host.
 
 ### Build requirements
 

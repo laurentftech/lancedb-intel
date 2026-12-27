@@ -15,16 +15,51 @@ permissions:
 
 jobs:
   build-and-publish:
-    # This job only runs on the explicitly configured Intel Mac runner.
-    # There is deliberately no GitHub-hosted fallback.
-    runs-on: [self-hosted, macOS, X64, lancedb-intel]
-    timeout-minutes: 240
+    # Standard GitHub-hosted Intel image; no self-hosted runner is needed.
+    runs-on: macos-15-intel
+    timeout-minutes: 350
     steps:
       - name: Check out recipes
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Install build prerequisites
+        shell: bash
+        env:
+          PROTOC_VERSION: "33.0"
+          PROTOC_SHA256: e4e50a703147a92d1a5a2d3a34c9e41717f67ade67d4be72b9a466eb8f22fe87
+        run: |
+          set -euo pipefail
+          # Homebrew has no Intel bottles anymore: installing protobuf with it
+          # compiles cmake, abseil and protobuf from source (~50 minutes).
+          archive="$RUNNER_TEMP/protoc.zip"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/protocolbuffers/protobuf/releases/download/v$PROTOC_VERSION/protoc-$PROTOC_VERSION-osx-x86_64.zip"
+          echo "$PROTOC_SHA256  $archive" | shasum -a 256 -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP/protoc"
+          export PATH="$RUNNER_TEMP/protoc/bin:$PATH"
+          echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+          if ! command -v rustup >/dev/null; then
+            brew install rustup
+            export PATH="$(brew --prefix rustup)/bin:$PATH"
+            brew --prefix rustup | sed 's|$|/bin|' >> "$GITHUB_PATH"
+            rustup default stable
+          fi
+          uname -m
+          rustc --version
+          protoc --version
+          df -h /
+
       - name: Build and smoke-test LanceDB for Intel
         env:
+          # Same settings as LanceDB's own macOS arm64 release job. The default
+          # fat LTO does not finish within the job limit on this runner.
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
           LANCEDB_VERSION: ${{ inputs.lancedb_version }}
         run: ./lancedb-intel build --version "$LANCEDB_VERSION"
 
@@ -33,15 +68,12 @@ jobs:
         with:
           version: 11.1.1
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
       - name: Run official Node.js test suite against Intel module
         shell: bash
         env:
           LANCEDB_VERSION: ${{ inputs.lancedb_version }}
+          ORT_NODE_VERSION: "1.23.2"
+          ORT_NODE_SHA256: fe70e8de46560c57c2dfb7170770da32dbb21684504a5c904346c44a56e154f2
         run: |
           set -euo pipefail
           build_dir="$HOME/.local/share/lancedb-intel/builds/$LANCEDB_VERSION"
@@ -61,6 +93,18 @@ jobs:
           }
           trap cleanup EXIT
           pnpm install --frozen-lockfile
+          # onnxruntime-node dropped its macOS Intel binary after 1.23.2, but the
+          # Transformers tests load it. Test with the last version that has one.
+          if ! compgen -G "node_modules/onnxruntime-node/bin/*/darwin/x64/onnxruntime_binding.node" >/dev/null; then
+            archive="$RUNNER_TEMP/onnxruntime-node.tgz"
+            curl -fsSL --retry 3 -o "$archive" \
+              "https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-$ORT_NODE_VERSION.tgz"
+            echo "$ORT_NODE_SHA256  $archive" | shasum -a 256 -c -
+            rm -rf node_modules/onnxruntime-node
+            mkdir node_modules/onnxruntime-node
+            tar -xzf "$archive" -C node_modules/onnxruntime-node --strip-components=1
+            echo "::notice::Testing with onnxruntime-node $ORT_NODE_VERSION (last release with a macOS Intel binary)"
+          fi
           pnpm tsc
           pnpm test --runInBand
 
@@ -74,7 +118,8 @@ jobs:
           build_dir="$HOME/.local/share/lancedb-intel/builds/$LANCEDB_VERSION"
           test -s "$build_dir/lancedb.darwin-x64.node"
           test -s "$build_dir/build-info.json"
-          shasum -a 256 "$build_dir/lancedb.darwin-x64.node" > "$build_dir/SHA256SUMS"
+          # Record a bare filename so consumers can verify in any directory.
+          (cd "$build_dir" && shasum -a 256 lancedb.darwin-x64.node > SHA256SUMS)
           echo "dir=$build_dir" >> "$GITHUB_OUTPUT"
           echo "tag=v$LANCEDB_VERSION" >> "$GITHUB_OUTPUT"
 
@@ -95,7 +140,7 @@ jobs:
           tag="${{ steps.assets.outputs.tag }}"
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" \
             --title "LanceDB $LANCEDB_VERSION · macOS Intel" \
-            --notes "Official LanceDB source build for x86_64-apple-darwin. Built on the repository's self-hosted Intel Mac runner, passed the official Node.js test suite, and passed the isolated SDK smoke test. See build-info.json for source commit and toolchain details."
+            --notes "Official LanceDB source build for x86_64-apple-darwin. Built on a GitHub-hosted macOS Intel runner, passed the official Node.js test suite, and passed the isolated SDK smoke test. See build-info.json for source commit and toolchain details."
           gh release upload "$tag" \
             "${{ steps.assets.outputs.dir }}/lancedb.darwin-x64.node" \
             "${{ steps.assets.outputs.dir }}/build-info.json" \

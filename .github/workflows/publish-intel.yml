@@ -72,6 +72,8 @@ jobs:
         shell: bash
         env:
           LANCEDB_VERSION: ${{ inputs.lancedb_version }}
+          ORT_NODE_VERSION: "1.23.2"
+          ORT_NODE_SHA256: fe70e8de46560c57c2dfb7170770da32dbb21684504a5c904346c44a56e154f2
         run: |
           set -euo pipefail
           build_dir="$HOME/.local/share/lancedb-intel/builds/$LANCEDB_VERSION"
@@ -91,6 +93,18 @@ jobs:
           }
           trap cleanup EXIT
           pnpm install --frozen-lockfile
+          # onnxruntime-node dropped its macOS Intel binary after 1.23.2, but the
+          # Transformers tests load it. Test with the last version that has one.
+          if ! compgen -G "node_modules/onnxruntime-node/bin/*/darwin/x64/onnxruntime_binding.node" >/dev/null; then
+            archive="$RUNNER_TEMP/onnxruntime-node.tgz"
+            curl -fsSL --retry 3 -o "$archive" \
+              "https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-$ORT_NODE_VERSION.tgz"
+            echo "$ORT_NODE_SHA256  $archive" | shasum -a 256 -c -
+            rm -rf node_modules/onnxruntime-node
+            mkdir node_modules/onnxruntime-node
+            tar -xzf "$archive" -C node_modules/onnxruntime-node --strip-components=1
+            echo "::notice::Testing with onnxruntime-node $ORT_NODE_VERSION (last release with a macOS Intel binary)"
+          fi
           pnpm tsc
           pnpm test --runInBand
 

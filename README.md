@@ -84,6 +84,8 @@ The manually triggered GitHub Actions workflow builds and smoke-tests the reques
 
 The workflow uses `contents: write`, `id-token: write`, and `attestations: write`. It does not need a self-hosted runner. It builds with thin LTO and 16 codegen units (`CARGO_PROFILE_RELEASE_LTO=thin`, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`), as upstream does for macOS arm64, because the default fat LTO exceeds the job time limit. Local builds keep the upstream default unless you set these variables.
 
+`onnxruntime-node` has no macOS Intel binary after 1.23.2. When the LanceDB lockfile selects a newer version, the workflow runs the Node.js test suite with 1.23.2 instead. This affects only the optional Transformers embedding function (`@lancedb/lancedb/embedding/transformers`): to use it on an Intel Mac, override `onnxruntime-node` to `1.23.2` in your project. The native LanceDB module does not depend on it.
+
 ## OpenLore integration example
 
 The repository's `lancedb-intel` utility includes an adapter for npm-installed OpenLore. It discovers the selected installation's exact LanceDB version and installs a matching cached binary with backup and rollback support. The example below defaults to the global npm installation. If OpenLore is loaded from another package root (for example, a Pi extension installation), set `OPENLORE_ROOT` to that exact root first. A repair changes only that one installation. Other applications can install the published binary using the general steps above; their package lifecycle may need its own adapter.

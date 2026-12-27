@@ -138,6 +138,30 @@ node "$OPENLORE_ROOT/dist/cli/index.js" serve --stop --directory "$PROJECT_ROOT"
 
 `repair` checks the cached version and metadata, installs the module, and runs a vector smoke test. If the matching Release is unavailable, it stops without changing the OpenLore installation. After an OpenLore update, run `./lancedb-intel repair` again. To undo the integration, run `./lancedb-intel restore`; it restores the previous binary if one existed, or removes the module managed by this utility.
 
+### On-device embeddings
+
+OpenLore can compute embeddings itself, without an embedding server (`openlore embed --local`). On an Intel Mac this fails with `Cannot find module '../bin/napi-v6/darwin/x64/onnxruntime_binding.node'`: `onnxruntime-node` has no macOS Intel binary after 1.23.2, and OpenLore installs a newer version. From a checkout of this repository, replace it in the OpenLore installation:
+
+```sh
+./lancedb-intel embeddings repair
+```
+
+The command finds the global OpenLore installation, or the one set in `OPENLORE_ROOT`. It downloads `onnxruntime-node` and `onnxruntime-common` 1.23.2 from npm, checks them against pinned hashes, swaps them in, and computes real embeddings as a test. If the test fails, the original package is put back. The first run also downloads the embedding model to `~/.openlore/models`, where OpenLore reuses it. If the installed version already has an Intel binary, nothing is replaced.
+
+Then, in each project, switch to the on-device embedder and rebuild the index:
+
+```sh
+openlore embed --local
+```
+
+This setting takes priority over the `EMBED_BASE_URL` and `EMBED_MODEL` environment variables. To make it the default for every project that has no `embedding` block of its own, put it in `~/.openlore/config.json`, then rebuild each index with `openlore analyze --force`:
+
+```json
+{ "embedding": { "provider": "local", "model": "Xenova/all-MiniLM-L6-v2" } }
+```
+
+Run `embeddings repair` again after each OpenLore update, because npm reinstalls the newer version. `embeddings status` shows the current state, and `embeddings restore` puts the original package back. The OpenLore plugin for Claude Code uses its own runtime, which leaves out the embedding packages: it cannot use on-device embeddings, but the MCP server of the npm installation can.
+
 ## Scope and evidence
 
 - The build supports macOS Intel only. It does not use Rosetta or cross compilation.

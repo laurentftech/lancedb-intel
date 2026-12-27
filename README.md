@@ -82,7 +82,7 @@ For LanceDB `0.40.0`, the upstream tag has three workspace package versions in `
 
 The manually triggered GitHub Actions workflow builds and smoke-tests the requested version on a GitHub-hosted macOS Intel runner (`macos-15-intel`), then publishes the binary, build metadata, checksum, and build attestation in a GitHub Release. Use Actions → **Publish macOS Intel LanceDB build** → Run workflow and enter the exact LanceDB npm version. The release tag is `v<version>`. Publication is manual; pushes and tags do not trigger it.
 
-The workflow uses `contents: write`, `id-token: write`, and `attestations: write`. It does not need a self-hosted runner.
+The workflow uses `contents: write`, `id-token: write`, and `attestations: write`. It does not need a self-hosted runner. It builds with thin LTO and 16 codegen units (`CARGO_PROFILE_RELEASE_LTO=thin`, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`), as upstream does for macOS arm64, because the default fat LTO exceeds the job time limit. Local builds keep the upstream default unless you set these variables.
 
 ## OpenLore integration example
 

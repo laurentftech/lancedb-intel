@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateCargoLockVersionBump } from "./cargo-lockfile.mjs";
+import { runEmbeddings } from "./embeddings.mjs";
 import {
   copyFile,
   mkdir,
@@ -531,9 +532,13 @@ async function installAndTest(installation) {
 }
 
 async function main() {
+  if (process.argv[2] === "embeddings") {
+    const { command: action, options } = parseArgs(process.argv.slice(3));
+    return runEmbeddings(action, { openLoreRoot: await findOpenLoreRoot(options["openlore-root"]), cacheRoot });
+  }
   const { command, options } = parseArgs(process.argv.slice(2));
   if (!["status", "build", "install", "test", "repair", "restore"].includes(command)) {
-    throw new Error("Usage: lancedb-intel <status|build|install|test|repair|restore> [--version X] [--build]");
+    throw new Error("Usage: lancedb-intel <status|build|install|test|repair|restore> [--version X] [--build], or lancedb-intel embeddings <status|repair|test|restore>");
   }
   let installation;
   const buildNeedsOpenLore = command === "build" && (!options.version || options["openlore-root"]);
